@@ -22,3 +22,185 @@ try {
   status.textContent = "Connection failed: " + error.code;
 }
 </script>
+<script type="module">
+import {initializeApp,getApps} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import {getAuth,signInAnonymously} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+
+const app=getApps()[0]||initializeApp({
+ apiKey:"AIzaSyDKU4jJAfjPZ-C3nUAvZjU9bnqVMo-C_Dg",
+ authDomain:"the-road-to-varsity.firebaseapp.com",
+ projectId:"the-road-to-varsity",
+ appId:"1:44745379607:web:550af4fddf1f18be5fb152"
+});
+
+const cloud=getFirestore(app);
+const panel=document.createElement("section");
+panel.innerHTML=`
+<h2>Family synchronization</h2>
+<p id="familyStatus">Connecting...</p>
+<div class="actions">
+<button id="athletePair" disabled>Create pairing code</button>
+<button id="parentPair" disabled>Connect as parent</button>
+<button id="removeParent" hidden>Remove parent access</button>
+</div>
+<p id="familyCode" style="overflow-wrap:anywhere;user-select:all"></p>
+`;
+document.querySelector("main").prepend(panel);
+
+const msg=t=>$("familyStatus").textContent=t;
+const originalSave=save;
+const originalRender=render;
+let uid,owner,stop;
+let mode="local";
+let queue=Promise.resolve();
+let lastPayload="";
+const profile=id=>doc(cloud,"profiles",id);
+const training=id=>doc(cloud,"training",id);
+
+function upload(){
+ if(mode!=="athlete")return;
+ const payload=JSON.stringify(db);
+ if(payload===lastPayload)return;
+ lastPayload=payload;
+ queue=queue.catch(()=>{}).then(async()=>{
+  await setDoc(training(uid),{payload});
+  msg("Training progress synced");
+ }).catch(()=>{
+  lastPayload="";
+  msg("Sync failed. Local records retained.");
+ });
+}
+
+save=function(){
+ if(mode==="parent")return;
+ originalSave();
+ upload();
+};
+
+render=function(){
+ originalRender();
+ if(mode==="parent"){
+  document.querySelectorAll("#tasks input,#records input").forEach(el=>el.disabled=true);
+  $("newweek").disabled=true;
+  $("import").disabled=true;
+  $("status").textContent="Parent view — read only";
+ }
+};
+
+function athleteMode(){
+ mode="athlete";
+ $("parentPair").disabled=true;
+ $("removeParent").hidden=false;
+ upload();
+}
+
+function parentMode(id){
+ mode="parent";
+ owner=id;
+ $("athletePair").disabled=true;
+ $("parentPair").disabled=true;
+ $("newweek").disabled=true;
+ $("import").disabled=true;
+ document.querySelectorAll("#tasks input,#records input").forEach(el=>el.disabled=true);
+ msg("Waiting for athlete records...");
+ if(stop)stop();
+ stop=onSnapshot(training(id),snap=>{
+  if(snap.exists()){
+   try{
+    db=JSON.parse(snap.data().payload);
+    render();
+    msg("Live parent view — connected");
+   }catch(e){
+    msg("Unable to read training records");
+   }
+  }
+ },()=>{
+  db={};
+  render();
+  msg("Parent access unavailable");
+  $("parentPair").disabled=false;
+ });
+}
+
+try{
+ const auth=getAuth(app);
+ await auth.authStateReady();
+ uid=(auth.currentUser|| (await signInAnonymously(auth)).user).uid;
+
+ $("athletePair").disabled=false;
+ $("parentPair").disabled=false;
+
+ const paired=localStorage.getItem("varsity-parent-"+uid);
+
+ if(paired){
+  parentMode(paired);
+ }else if((await getDoc(profile(uid))).exists()){
+  athleteMode();
+ }else{
+  msg("Choose athlete or parent to connect.");
+ }
+
+ $("athletePair").onclick=async()=>{
+  try{
+   const token=Array.from(
+    crypto.getRandomValues(new Uint8Array(24)),
+    b=>b.toString(16).padStart(2,"0")
+   ).join("");
+
+   await setDoc(profile(uid),{
+    token,
+    viewer:"",
+    expires:new Date(Date.now()+600000)
+   });
+
+   athleteMode();
+   $("familyCode").textContent=uid+"."+token;
+   msg("Private pairing code valid for 10 minutes.");
+  }catch(e){
+   msg("Pairing setup failed: "+e.code);
+  }
+ };
+
+ $("parentPair").onclick=async()=>{
+  const code=prompt("Enter the private pairing code from the athlete's phone");
+  if(!code)return;
+  const [id,token]=code.trim().split(".");
+  if(!id||!token||token.length!==48||id===uid){
+   msg("Invalid pairing code");
+   return;
+  }
+  try{
+   await updateDoc(profile(id),{
+    viewer:uid,
+    token:"",
+    claim:token
+   });
+   localStorage.setItem("varsity-parent-"+uid,id);
+   parentMode(id);
+  }catch(e){
+   msg("Pairing failed. Request a new code.");
+  }
+ };
+
+ $("removeParent").onclick=async()=>{
+  if(!confirm("Remove parent access?"))return;
+  try{
+   await setDoc(profile(uid),{
+    token:"",
+    viewer:"",
+    expires:new Date(0)
+   });
+   $("familyCode").textContent="";
+   msg("Parent access removed");
+  }catch(e){
+   msg("Unable to remove access");
+  }
+ };
+
+ window.addEventListener("online",upload);
+
+}catch(e){
+ msg("Cloud setup failed: "+e.code);
+}
+</script>
