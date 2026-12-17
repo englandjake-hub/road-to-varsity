@@ -52,6 +52,7 @@ const msg=t=>$("familyStatus").textContent=t;
 const originalSave=save;
 const originalRender=render;
 let uid,owner,stop;
+let localDb=db;
 let mode="local";
 let queue=Promise.resolve();
 let lastPayload="";
@@ -90,12 +91,13 @@ render=function(){
 
 function athleteMode(){
  mode="athlete";
- $("parentPair").disabled=true;
+ $("parentPair").disabled=false;
  $("removeParent").hidden=false;
  upload();
 }
 
 function parentMode(id){
+ if(mode!=="parent") localDb=db;
  mode="parent";
  owner=id;
  $("athletePair").disabled=true;
@@ -118,7 +120,7 @@ function parentMode(id){
  },()=>{
   db={};
   render();
-  msg("Parent access unavailable");
+  msg("Parent access unavailable. Reconnect using a fresh pairing code.");
   $("parentPair").disabled=false;
  });
 }
@@ -179,7 +181,7 @@ try{
    localStorage.setItem("varsity-parent-"+uid,id);
    parentMode(id);
   }catch(e){
-   msg("Pairing failed. Request a new code.");
+   msg("Pairing failed ("+(e.code||"unknown error")+"). Request a new code.");
   }
  };
 
