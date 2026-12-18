@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    match /profiles/{owner} {
+      allow get: if signedIn() && request.auth.uid == owner;
+      allow create, update: if signedIn() && request.auth.uid == owner;
+      allow update: if signedIn() &&
+        request.auth.uid != owner &&
+        resource.data.token is string &&
+        resource.data.token.size() == 48 &&
+        request.time < resource.data.expires &&
+        request.resource.data.claim == resource.data.token &&
+        request.resource.data.viewer == request.auth.uid &&
+        request.resource.data.token == '' &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['viewer', 'token', 'claim']);
+    }
+    match /training/{owner} {
+      allow get: if signedIn() &&
+        (request.auth.uid == owner ||
+         get(/databases/$(database)/documents/profiles/$(owner))
+           .data.viewer == request.auth.uid);
+      allow create, update: if signedIn() && request.auth.uid == owner;
+    }
+    match /feedback/{owner}/days/{workout} {
+      function pairedParent() {
+        return request.auth != null &&
+          request.auth.uid != owner &&
+          get(/databases/$(database)/documents/profiles/$(owner))
+            .data.viewer == request.auth.uid;
+      }
+      function validComment() {
+        return workout.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-6]') &&
+          request.resource.data.keys().hasAll(['body', 'author', 'updatedAt']) &&
+          request.resource.data.keys().hasOnly(['body', 'author', 'updatedAt']) &&
+          request.resource.data.body is string &&
+          request.resource.data.body.size() > 0 &&
+          request.resource.data.body.size() <= 2000 &&
+          request.resource.data.author == request.auth.uid &&
+          request.resource.data.updatedAt == request.time;
+      }
+      allow get, list: if request.auth != null &&
+        (request.auth.uid == owner || pairedParent());
+      allow create: if pairedParent() && validComment();
+      allow update: if pairedParent() && validComment() &&
+        resource.data.author == request.auth.uid;
+    }
+  }
+}
