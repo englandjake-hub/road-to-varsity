@@ -1,31 +1,9 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#10251e"><title>Road to Varsity</title><style>*{box-sizing:border-box}body{margin:0;background:#eef2ef;color:#14251d;font:16px system-ui}main{max-width:600px;margin:auto;padding:16px}header{background:#10251e;color:white;padding:24px;border-radius:20px}h1{font-size:32px;margin:8px 0}small{color:inherit;opacity:.75}section{background:white;border-radius:16px;padding:18px;margin:14px 0}h2{margin:0 0 12px;font-size:21px}button,input,select{font:inherit}button{border:0;border-radius:10px;padding:12px;background:#e6eee8;color:#173b29;cursor:pointer}button.active,.primary{background:#176b42;color:white}nav{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}nav button{padding:9px 2px;font-size:12px}nav b{display:block;font-size:17px;margin-top:5px}label.task{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #eee}input[type=checkbox]{width:24px;height:24px;accent-color:#176b42;flex-shrink:0}input:checked+span{text-decoration:line-through;color:#718078}progress{width:100%;height:15px;accent-color:#176b42}input:not([type=checkbox]),select{width:100%;padding:10px;border:1px solid #cdd8cf;border-radius:8px;margin:5px 0 12px} .actions{display:flex;gap:8px;flex-wrap:wrap}.big{font-size:36px;font-weight:800}p{line-height:1.45}.muted{color:#596b60;font-size:13px} .bar{height:8px;background:#dfe8e1;border-radius:8px;overflow:hidden}.bar i{display:block;background:#23854e;height:100%}</style></head><body><main><header><small>Hollis • PRESEASON</small><h1>ROAD TO VARSITY ⚽</h1><small>Discipline. Consistency. Improvement.</small></header><section><label for="week">Training week beginning</label><input id="week" type="date"><div id="score"></div><progress id="progress" max="100"></progress><p id="status" class="muted" role="status"></p><nav id="days"></nav></section><section><h2 id="daytitle"></h2><div id="type"></div><div id="tasks"></div><p id="tip" class="muted"></p><button id="next" class="primary">Next day →</button></section><section><h2>Weekly personal records</h2><div id="records"></div></section><section><h2>Training history</h2><div id="history"></div><div class="actions"><button id="newweek" class="primary">Start next week</button><button id="export">Export backup</button><button id="import">Restore backup</button><input type="file" id="file" accept="application/json" hidden></div><p class="muted">Records stay in this browser on this device. Export backups regularly. Team practice counts toward training load; reduce extra work when tired or sore.</p></section></main><script>
-const names=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];const tech=['Warm-up jog and dynamic stretches','Juggling — 10 minutes','1v1 acceleration — 5 each side','Cone drill 1 — 10 minutes','Cone drill 2 — 10 minutes','Cone drill 3 — 10 minutes','Free kicks — 10 each side','Penalty shots — 10 each side','Wall passing and first touch — 5 minutes','Cool down, water and snack'];const strength=['Light warm-up jog','Agility ladder (no ankle weights)','Controlled resistance-band drills with light ankle weights','10 sprints (no ankle weights)','Curls — 2 × 8–12','Shoulder presses — 2 × 8–12','Push-ups — 2 × 8–12','Squats — 2 × 8–12','Russian twists — 2 × 10 each side','Plank — 2 × 20–30 seconds'];const rest=['Mental training — 5 minutes','Foam roller — 10 minutes','Ground stretching — 5 minutes','Hand roller — 10 minutes','Tennis ball — 2 minutes per foot','Rest and recovery'];const tasks=[tech,tech.map((t,i)=>i===2?'Light 1v1 footwork':t),strength,rest,strength.map((t,i)=>i===3?'10 relaxed accelerations (no ankle weights)':t),tech,[...rest,'Complete weekly scorecard']];const types=['Technical training','Light technical training','Strength & conditioning','Recovery','Light strength & conditioning','Technical training','Recovery'];const fields=['Juggling record','Weak-foot juggling record','Cone drill time (seconds)','Goals for next week'];const total=tasks.flat().length;const $=id=>document.getElementById(id);function date(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}let now=new Date();now.setDate(now.getDate()-(now.getDay()+6)%7);let week=date(now),day=(new Date().getDay()+6)%7,db={};try{db=JSON.parse(localStorage.getItem('hollis-varsity-v1')||'{}')}catch(e){}function current(){return db[week]??(db[week]={done:{},records:{}})}function save(){try{localStorage.setItem('hollis-varsity-v1',JSON.stringify(db));$('status').textContent='Saved on this device'}catch(e){$('status').textContent='Storage unavailable — export a backup before closing'}}function count(w){return tasks.reduce((n,ts,i)=>n+ts.filter((_,j)=>w.done[i+'-'+j]===true).length,0)}function render(){let w=current();$('week').value=week;let n=count(w);$('score').innerHTML=`<span class="big">${Math.round(n/total*100)}%</span> &nbsp; ${n}/${total} activities`; $('progress').value=n/total*100;$('days').replaceChildren();names.forEach((name,i)=>{let b=document.createElement('button');b.className=i===day?'active':'';b.innerHTML=name.slice(0,3)+'<b>'+tasks[i].filter((_,j)=>w.done[i+'-'+j]).length+'/'+tasks[i].length+'</b>';b.onclick=()=>{day=i;render()};$('days').append(b)});$('daytitle').textContent=names[day];$('type').textContent=types[day];$('tasks').replaceChildren();tasks[day].forEach((t,j)=>{let l=document.createElement('label');l.className='task';let c=document.createElement('input');c.type='checkbox';let k=day+'-'+j;c.checked=!!w.done[k];c.onchange=()=>{w.done[k]=c.checked;save();render()};let s=document.createElement('span');s.textContent=t;l.append(c,s);$('tasks').append(l)});$('tip').textContent=[2,4].includes(day)?'Use light ankle weights only for controlled movements. No weighted sprinting or fast ladder drills.':[1].includes(day)?'Keep effort easy today. Prioritize clean touches.':[3,6].includes(day)?'Ice or Biofreeze is optional, not a routine requirement. Follow product age instructions.':'';$('records').replaceChildren();fields.forEach((f,i)=>{let l=document.createElement('label');l.textContent=f;let a=document.createElement('input');a.value=w.records[i]||'';a.oninput=()=>{w.records[i]=a.value;save()};l.append(a);$('records').append(l)});$('history').replaceChildren();Object.keys(db).sort().reverse().forEach(k=>{let p=document.createElement('p'),v=count(db[k]);let b=document.createElement('button');b.textContent=k+' • '+Math.round(v/total*100)+'%';b.onclick=()=>{week=k;render()};p.append(b);let bar=document.createElement('div');bar.className='bar';let fill=document.createElement('i');fill.style.width=v/total*100+'%';bar.append(fill);p.append(bar);$('history').append(p)});save()};$('week').onchange=e=>{if(e.target.value){week=e.target.value;render()}};$('next').onclick=()=>{day=(day+1)%7;render()};$('newweek').onclick=()=>{let d=new Date(week+'T12:00:00');d.setDate(d.getDate()+7);week=date(d);day=0;render()};$('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='varsity-training-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(!x||Array.isArray(x)||typeof x!=='object'||!Object.entries(x).every(([k,v])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&v&&typeof v.done==='object'&&v.done&&typeof v.records==='object'&&v.records))throw Error();if(confirm('Restore backup? Matching weeks will be replaced.')){db={...db,...x};render()}}catch(e){alert('Invalid backup file')}e.target.value=''};render();</script></body></html>
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-
-const app = initializeApp({
-  apiKey: "AIzaSyDKU4jJAfjPZ-C3nUAvZjU9bnqVMo-C_Dg",
-  authDomain: "the-road-to-varsity.firebaseapp.com",
-  projectId: "the-road-to-varsity",
-  appId: "1:44745379607:web:550af4fddf1f18be5fb152"
-});
-
-const status = document.createElement("section");
-document.querySelector("main").append(status);
-status.textContent = "Connecting to cloud...";
-
-try {
-  await signInAnonymously(getAuth(app));
-  status.textContent = "Cloud authentication connected";
-} catch (error) {
-  status.textContent = "Connection failed: " + error.code;
-}
-</script>
+const names=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];const tech=['Warm-up jog and dynamic stretches','Juggling — 10 minutes','1v1 acceleration — 5 each side','Cone drill 1 — 10 minutes','Cone drill 2 — 10 minutes','Cone drill 3 — 10 minutes','Free kicks — 10 each side','Penalty shots — 10 each side','Wall passing and first touch — 5 minutes','Cool down, water and snack'];const strength=['Light warm-up jog','Agility ladder (no ankle weights)','Controlled resistance-band drills with light ankle weights','10 sprints (no ankle weights)','Curls — 2 × 8–12','Shoulder presses — 2 × 8–12','Push-ups — 2 × 8–12','Squats — 2 × 8–12','Russian twists — 2 × 10 each side','Plank — 2 × 20–30 seconds'];const rest=['Mental training — 5 minutes','Foam roller — 10 minutes','Ground stretching — 5 minutes','Hand roller — 10 minutes','Tennis ball — 2 minutes per foot','Rest and recovery'];const tasks=[tech,tech.map((t,i)=>i===2?'Light 1v1 footwork':t),strength,rest,strength.map((t,i)=>i===3?'10 relaxed accelerations (no ankle weights)':t),tech,[...rest,'Complete weekly scorecard']];const types=['Technical training','Light technical training','Strength & conditioning','Recovery','Light strength & conditioning','Technical training','Recovery'];const fields=['Juggling record','Weak-foot juggling record','Cone drill time (seconds)','Goals for next week'];const total=tasks.flat().length;const $=id=>document.getElementById(id);function date(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}let now=new Date();now.setDate(now.getDate()-(now.getDay()+6)%7);let week=date(now),day=(new Date().getDay()+6)%7,db={};try{db=JSON.parse(localStorage.getItem('hollis-varsity-v1')||'{}')}catch(e){}function current(){return db[week]??(db[week]={done:{},records:{}})}function save(){try{localStorage.setItem('hollis-varsity-v1',JSON.stringify(db));$('status').textContent='Saved on this device'}catch(e){$('status').textContent='Storage unavailable — export a backup before closing'}}function count(w){return tasks.reduce((n,ts,i)=>n+ts.filter((_,j)=>w.done[i+'-'+j]===true).length,0)}function render(){let w=current();$('week').value=week;let n=count(w);$('score').innerHTML=`<span class="big">${Math.round(n/total*100)}%</span> &nbsp; ${n}/${total} activities`; $('progress').value=n/total*100;$('days').replaceChildren();names.forEach((name,i)=>{let b=document.createElement('button');b.className=i===day?'active':'';b.innerHTML=name.slice(0,3)+'<b>'+tasks[i].filter((_,j)=>w.done[i+'-'+j]).length+'/'+tasks[i].length+'</b>';b.onclick=()=>{day=i;render()};$('days').append(b)});$('daytitle').textContent=names[day];$('type').textContent=types[day];$('tasks').replaceChildren();tasks[day].forEach((t,j)=>{let l=document.createElement('label');l.className='task';let c=document.createElement('input');c.type='checkbox';let k=day+'-'+j;c.checked=!!w.done[k];c.onchange=()=>{w.done[k]=c.checked;save();render()};let s=document.createElement('span');s.textContent=t;l.append(c,s);$('tasks').append(l)});$('tip').textContent=[2,4].includes(day)?'Use light ankle weights only for controlled movements. No weighted sprinting or fast ladder drills.':[1].includes(day)?'Keep effort easy today. Prioritize clean touches.':[3,6].includes(day)?'Ice or Biofreeze is optional, not a routine requirement. Follow product age instructions.':'';$('records').replaceChildren();fields.forEach((f,i)=>{let l=document.createElement('label');l.textContent=f;let a=document.createElement('input');a.value=w.records[i]||'';a.oninput=()=>{w.records[i]=a.value;save()};l.append(a);$('records').append(l)});$('history').replaceChildren();Object.keys(db).sort().reverse().forEach(k=>{let p=document.createElement('p'),v=count(db[k]);let b=document.createElement('button');b.textContent=k+' • '+Math.round(v/total*100)+'%';b.onclick=()=>{week=k;render()};p.append(b);let bar=document.createElement('div');bar.className='bar';let fill=document.createElement('i');fill.style.width=v/total*100+'%';bar.append(fill);p.append(bar);$('history').append(p)});save()};$('week').onchange=e=>{if(e.target.value){week=e.target.value;render()}};$('next').onclick=()=>{day=(day+1)%7;render()};$('newweek').onclick=()=>{let d=new Date(week+'T12:00:00');d.setDate(d.getDate()+7);week=date(d);day=0;render()};$('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='varsity-training-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(!x||Array.isArray(x)||typeof x!=='object'||!Object.entries(x).every(([k,v])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&v&&typeof v.done==='object'&&v.done&&typeof v.records==='object'&&v.records))throw Error();if(confirm('Restore backup? Matching weeks will be replaced.')){db={...db,...x};render()}}catch(e){alert('Invalid backup file')}e.target.value=''};render();</script>
 <script type="module">
 import {initializeApp,getApps} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {getAuth,signInAnonymously} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import {getFirestore,doc,getDoc,setDoc,updateDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,onSnapshot,collection,serverTimestamp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const app=getApps()[0]||initializeApp({
  apiKey:"AIzaSyDKU4jJAfjPZ-C3nUAvZjU9bnqVMo-C_Dg",
@@ -59,6 +37,136 @@ let lastPayload="";
 const profile=id=>doc(cloud,"profiles",id);
 const training=id=>doc(cloud,"training",id);
 
+const feedbackPanel=document.createElement("section");
+feedbackPanel.id="dadFeedback";
+feedbackPanel.innerHTML=`
+<h2>Dad's Feedback</h2>
+<p id="feedbackDay" class="muted"></p>
+<p id="feedbackStatus" class="muted" role="status">Connect as athlete or parent to see feedback.</p>
+<p id="feedbackText" style="white-space:pre-wrap;overflow-wrap:anywhere"></p>
+<p id="feedbackMeta" class="muted"></p>
+<button id="feedbackRead" hidden>Mark as read</button>
+<div id="feedbackEditor" hidden>
+<label for="feedbackInput">Your comment</label>
+<textarea id="feedbackInput" rows="4" maxlength="2000" placeholder="Encouragement, observations or goals for the next workout…" style="width:100%;box-sizing:border-box;font:inherit;padding:12px;border:1px solid #cdd8cf;border-radius:8px;resize:vertical"></textarea>
+<div class="actions"><button id="feedbackPost" class="primary">Post comment</button><button id="feedbackCancel" type="button">Discard draft</button></div>
+<p id="feedbackResult" class="muted" role="status"></p>
+</div>
+<details id="feedbackArchive"><summary>Feedback history <span id="feedbackUnread"></span></summary><div id="feedbackHistory"></div></details>
+`;
+$("next").closest("section").after(feedbackPanel);
+const feedbackBadge=document.createElement("button");
+feedbackBadge.className="primary";
+feedbackBadge.hidden=true;
+feedbackBadge.style.marginTop="12px";
+feedbackBadge.onclick=()=>{
+ const id=Object.keys(feedbackItems).sort().reverse().find(isUnread);
+ if(id){openFeedback(id);feedbackPanel.scrollIntoView({block:"start",behavior:"smooth"});}
+};
+document.querySelector("main header").append(feedbackBadge);
+let feedbackOwner=null,feedbackStop=null,feedbackItems={},feedbackReady=false,feedbackError="",feedbackGeneration=0,feedbackDrafts={},feedbackPending=false,feedbackResult="";
+let readVersions={};
+function feedbackKey(){return week+"_"+day}
+function feedbackCollection(id){return collection(cloud,"feedback",id,"days")}
+function validFeedbackKey(key){return /^\d{4}-\d{2}-\d{2}_[0-6]$/.test(key)}
+function feedbackVersion(item){return item?.updatedAt ? item.updatedAt.seconds+":"+item.updatedAt.nanoseconds : ""}
+function isUnread(id){if(mode!=="athlete")return false;const version=feedbackVersion(feedbackItems[id]);return !!version&&readVersions[id]!==version}
+function openFeedback(id){if(!validFeedbackKey(id))return;week=id.slice(0,10);day=Number(id.slice(-1));render()}
+function resetFeedback(error=""){
+ ++feedbackGeneration;
+ if(feedbackStop)feedbackStop();
+ feedbackStop=null;feedbackOwner=null;feedbackItems={};feedbackDrafts={};feedbackReady=false;feedbackError=error;feedbackPending=false;feedbackResult="";readVersions={};
+ paintFeedback();
+}
+function startFeedback(id){
+ if(feedbackOwner===id&&feedbackStop)return;
+ resetFeedback();
+ feedbackOwner=id;
+ try{readVersions=JSON.parse(localStorage.getItem("varsity-feedback-read-"+id)||"{}")||{}}catch(e){readVersions={}}
+ const generation=feedbackGeneration;
+ feedbackStop=onSnapshot(feedbackCollection(id),{includeMetadataChanges:true},snap=>{
+  if(generation!==feedbackGeneration)return;
+  if(snap.metadata.fromCache||snap.metadata.hasPendingWrites){feedbackReady=false;paintFeedback();return}
+  const items={};
+  snap.forEach(d=>{const v=d.data();if(validFeedbackKey(d.id)&&typeof v.body==="string")items[d.id]=v});
+  feedbackItems=items;feedbackReady=true;feedbackError="";paintFeedback();
+ },e=>{
+  if(generation!==feedbackGeneration)return;
+  feedbackItems={};feedbackDrafts={};feedbackReady=false;
+  feedbackError=e.code==="permission-denied"?"Feedback access not enabled or no longer authorized. Check Firebase rules.":"Feedback unavailable: "+(e.code||"connection error");
+  paintFeedback();
+ });
+}
+function paintFeedback(){
+ const id=feedbackKey(),item=feedbackItems[id],parent=mode==="parent",athlete=mode==="athlete";
+ $("feedbackDay").textContent=names[day]+" · week of "+week;
+ $("feedbackStatus").textContent=feedbackError||(!feedbackOwner?"Connect as athlete or parent to see feedback.":!feedbackReady?"Waiting for a verified cloud connection…":item?"":"No feedback for this workout yet.");
+ $("feedbackText").textContent=feedbackReady&&item?item.body:"";
+ $("feedbackMeta").textContent=feedbackReady&&item?.updatedAt?"Dad · "+item.updatedAt.toDate().toLocaleString():"";
+ $("feedbackRead").hidden=!(feedbackReady&&isUnread(id));
+ const editable=parent&&feedbackReady&&(!item||item.author===uid);
+ $("feedbackEditor").hidden=!editable;
+ const input=$("feedbackInput");
+ const value=feedbackDrafts[id]??item?.body??"";
+ if(input.value!==value)input.value=value;
+ $("feedbackPost").textContent=item?"Save edited comment":"Post comment";
+ $("feedbackPost").disabled=!editable||feedbackPending||!value.trim()||value.trim()===(item?.body??"");
+ $("feedbackCancel").disabled=feedbackPending||!(id in feedbackDrafts);
+ $("feedbackResult").textContent=feedbackResult;
+ const unread=feedbackReady?Object.keys(feedbackItems).filter(isUnread).length:0;
+ feedbackBadge.hidden=!athlete||!unread;
+ feedbackBadge.textContent=unread+" new feedback "+(unread===1?"comment":"comments")+" from Dad";
+ $("feedbackUnread").textContent=unread?"("+unread+" unread)":"";
+ $("feedbackHistory").replaceChildren();
+ if(feedbackReady){
+  const keys=Object.keys(feedbackItems).sort().reverse();
+  if(!keys.length){const p=document.createElement("p");p.className="muted";p.textContent="No feedback yet."; $("feedbackHistory").append(p)}
+  for(const k of keys){
+   const b=document.createElement("button");
+   b.style.cssText="display:block;width:100%;text-align:left;margin:8px 0";
+   b.textContent=k.slice(0,10)+" · "+names[Number(k.slice(-1))]+(isUnread(k)?" · NEW":"")+" — "+feedbackItems[k].body.slice(0,85);
+   b.onclick=()=>openFeedback(k);
+   $("feedbackHistory").append(b);
+  }
+ }
+ for(let i=0;i<7;i++){
+  const b=$("days").children[i];if(!b)continue;
+  b.querySelector(".feedbackDot")?.remove();
+  const k=week+"_"+i;
+  if(feedbackReady&&feedbackItems[k]){
+   const dot=document.createElement("span");dot.className="feedbackDot";dot.style.cssText="display:block;font-size:11px;font-weight:700";dot.textContent=isUnread(k)?"NEW":"Note";b.append(dot);
+  }
+ }
+}
+$("feedbackInput").oninput=()=>{
+ feedbackDrafts[feedbackKey()]=$("feedbackInput").value;
+ feedbackResult="";
+ $("feedbackPost").disabled=feedbackPending||!$("feedbackInput").value.trim()||$("feedbackInput").value.trim()===(feedbackItems[feedbackKey()]?.body??"");
+ $("feedbackCancel").disabled=feedbackPending;
+ $("feedbackResult").textContent="";
+};
+$("feedbackCancel").onclick=()=>{delete feedbackDrafts[feedbackKey()];feedbackResult="Draft discarded.";paintFeedback()};
+$("feedbackRead").onclick=()=>{
+ const id=feedbackKey();if(!feedbackReady||!isUnread(id))return;
+ readVersions[id]=feedbackVersion(feedbackItems[id]);
+ try{localStorage.setItem("varsity-feedback-read-"+feedbackOwner,JSON.stringify(readVersions))}catch(e){}
+ paintFeedback();
+};
+$("feedbackPost").onclick=async()=>{
+ const id=feedbackKey(),item=feedbackItems[id],body=$("feedbackInput").value.trim(),generation=feedbackGeneration;
+ if(mode!=="parent"||!feedbackReady||feedbackPending||!body||body.length>2000||(item&&item.author!==uid))return;
+ feedbackDrafts[id]=body;feedbackPending=true;feedbackResult="Saving feedback…";paintFeedback();
+ try{
+  await setDoc(doc(feedbackCollection(feedbackOwner),id),{body,author:uid,updatedAt:serverTimestamp()});
+  if(generation!==feedbackGeneration)return;
+  if(feedbackDrafts[id]===body)delete feedbackDrafts[id];
+  feedbackResult="Feedback saved.";
+ }catch(e){if(generation===feedbackGeneration)feedbackResult="Not saved: "+(e.code||"connection error")+". Your draft is retained."}
+ finally{if(generation===feedbackGeneration){feedbackPending=false;paintFeedback()}}
+};
+paintFeedback();
+
+
 function upload(){
  if(mode!=="athlete")return;
  const payload=JSON.stringify(db);
@@ -66,10 +174,10 @@ function upload(){
  lastPayload=payload;
  queue=queue.catch(()=>{}).then(async()=>{
   await setDoc(training(uid),{payload});
-  msg("Training progress synced");
+  if(mode==="athlete")msg("Training progress synced");
  }).catch(()=>{
   lastPayload="";
-  msg("Sync failed. Local records retained.");
+  if(mode==="athlete")msg("Sync failed. Local records retained.");
  });
 }
 
@@ -87,12 +195,14 @@ render=function(){
   $("import").disabled=true;
   $("status").textContent="Parent view — read only";
  }
+ paintFeedback();
 };
 
 function athleteMode(){
  mode="athlete";
  $("parentPair").disabled=false;
  $("removeParent").hidden=false;
+ startFeedback(uid);
  upload();
 }
 
@@ -100,6 +210,8 @@ function parentMode(id){
  if(mode!=="parent") localDb=db;
  mode="parent";
  owner=id;
+ $("removeParent").hidden=true;
+ startFeedback(id);
  $("athletePair").disabled=true;
  $("parentPair").disabled=true;
  $("newweek").disabled=true;
@@ -119,6 +231,7 @@ function parentMode(id){
   }
  },()=>{
   db={};
+  resetFeedback("Parent access unavailable.");
   render();
   msg("Parent access unavailable. Reconnect using a fresh pairing code.");
   $("parentPair").disabled=false;
@@ -206,3 +319,4 @@ try{
  msg("Cloud setup failed: "+e.code);
 }
 </script>
+</body></html>
